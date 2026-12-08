@@ -67,6 +67,8 @@ Ticket edits include a `version` number. If another user or admin has edited the
 
 Closing a ticket dialog or pressing Escape asks before discarding unsaved edits or a reply draft. Reloading a page with unsaved work uses the browser's leave-page warning. Saving a ticket requires sending or clearing any draft reply first. Save, delete, and reply actions cannot run simultaneously in one dialog.
 
+Connection failures show an actionable message and requests time out after 15 seconds. Failed writes are not automatically retried because the server might already have saved them. If saving succeeds but reloading the queue fails, the app reports both outcomes. A startup connection failure offers a retry button instead of presenting a misleading sign-in screen.
+
 ## Architecture and database
 
 - `src/main.js`: plain JavaScript UI, forms, and `fetch` calls; built by Vite.

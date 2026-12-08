@@ -2,17 +2,12 @@ import './style.css';
 import { attachConversation } from './conversation.js';
 import { queryTickets } from './ticket-query.js';
 import { guardDialog, lockDialog } from './dialog-guard.js';
+import { api } from './api.js';
 const root = document.querySelector('#app');
 const state = { user:null, tickets:[], status:'All', search:'', priority:'All', category:'All', sort:'updated', portal:'user', register:false };
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const badge = value => `<span class="badge ${value.toLowerCase().replaceAll(' ','-')}">${escape(value)}</span>`;
 const date = value => new Date(value).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
-async function api(path,method='GET',body) {
-  const response = await fetch(`/api${path}`,{method,headers:body ? {'Content-Type':'application/json'} : {},body:body ? JSON.stringify(body) : undefined});
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'Request failed.');
-  return result;
-}
 function notice(message,error=false) {
   const target = document.querySelector('#notice');
   target.textContent = message; target.className = error ? 'notice error' : 'notice';
@@ -32,9 +27,14 @@ function authView() {
   };
 }
 async function dashboard() {
+  state.tickets=[];
   shell();
-  try {state.tickets=await api('/tickets');renderStats();renderRows();}
-  catch(error) {notice(error.message,true);document.querySelector('#rows').innerHTML='<p class="empty">Tickets could not be loaded. Use Refresh to try again.</p>';}
+  try {state.tickets=await api('/tickets');renderStats();renderRows();return true;}
+  catch(error) {notice(error.message,true);document.querySelector('#rows').innerHTML='<p class="empty">Tickets could not be loaded. Use Refresh to try again.</p>';return false;}
+}
+async function afterWrite(message){
+  const refreshed=await dashboard();
+  notice(refreshed?message:`${message} The queue could not reload. Use Refresh to see the latest data.`,!refreshed);
 }
 function shell() {
   const admin=state.user.role==='admin';
@@ -69,7 +69,7 @@ function ticketDialog(ticket){
     event.preventDefault();if(dialog.dataset.busy)return;
     if(dialog.querySelector('.reply-form textarea')?.value.trim()){feedback('Send or clear your draft reply before saving ticket changes.',true);return;}
     const unlock=lockDialog(dialog);feedback('Saving your ticket…');
-    try{const body=Object.fromEntries(new FormData(event.target));if(ticket)body.version=ticket.version;await api(ticket?`/tickets/${ticket.id}`:'/tickets',ticket?'PUT':'POST',body);dialog.close();await dashboard();notice(ticket?'Ticket updated successfully.':'Your ticket has been submitted.');}
+    try{const body=Object.fromEntries(new FormData(event.target));if(ticket)body.version=ticket.version;await api(ticket?`/tickets/${ticket.id}`:'/tickets',ticket?'PUT':'POST',body);dialog.close();await afterWrite(ticket?'Ticket updated successfully.':'Your ticket has been submitted.');}
     catch(error){feedback(error.message,true);}
     finally{unlock();}
   };
@@ -77,9 +77,17 @@ function ticketDialog(ticket){
     if(dialog.dataset.busy)return;
     if(!confirm('Permanently delete this ticket? This cannot be undone.'))return;
     const unlock=lockDialog(dialog);
-    try{await api(`/tickets/${ticket.id}`,'DELETE');dialog.close();await dashboard();notice('Ticket deleted.');}catch(error){feedback(error.message,true);}finally{unlock();}
+    try{await api(`/tickets/${ticket.id}`,'DELETE');dialog.close();await afterWrite('Ticket deleted.');}catch(error){feedback(error.message,true);}finally{unlock();}
   });
 }
 root.innerHTML='<p class="empty">Loading your workspace…</p>';
-async function init(){try{state.user=await api('/me');await dashboard();}catch{authView();}}
+async function init(){
+  root.innerHTML='<p class="empty">Loading your workspace…</p>';
+  try{state.user=await api('/me');await dashboard();}
+  catch(error){
+    if(error.status===401){authView();return;}
+    root.innerHTML=`<main class="empty"><h1>Unable to connect</h1><p role="alert">${escape(error.message)}</p><button id="retry-start" class="primary">Try again</button></main>`;
+    document.querySelector('#retry-start').onclick=init;
+  }
+}
 init();
