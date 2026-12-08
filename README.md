@@ -12,7 +12,7 @@ Requires **Node.js 24 or newer** (the server uses built-in `node:sqlite`) and np
 
 1. Clone your repository and open a terminal in its folder.
 2. Run `npm install`.
-3. Run `npm run db:seed`. This creates `data/helpdesk.sqlite`, creates the schema, and adds demo accounts and tickets. Re-running preserves existing tickets unless the ticket table is empty.
+3. Run `npm run db:seed`. This creates `data/helpdesk.sqlite`, creates the schema, and adds demo accounts and tickets on first initialization. Re-running preserves existing work and never recreates deleted demo tickets.
 4. Run `npm run dev` to start both Express on port 3001 and Vite on port 5173.
 5. Open **http://127.0.0.1:5173**. Use the URL printed by Vite if 5173 is occupied.
 
