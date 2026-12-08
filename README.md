@@ -65,6 +65,8 @@ The `ticket_messages` table links to both `tickets` and `users`. `GET` and `POST
 
 Ticket edits include a `version` number. If another user or admin has edited the ticket since you opened it, the server returns HTTP 409 instead of overwriting their work. Your form stays open so you can copy your edits before closing it and refreshing the queue. Existing databases receive the version column automatically. Sending a conversation reply does not invalidate an open ticket edit.
 
+Closing a ticket dialog or pressing Escape asks before discarding unsaved edits or a reply draft. Reloading a page with unsaved work uses the browser's leave-page warning. Saving a ticket requires sending or clearing any draft reply first. Save, delete, and reply actions cannot run simultaneously in one dialog.
+
 ## Architecture and database
 
 - `src/main.js`: plain JavaScript UI, forms, and `fetch` calls; built by Vite.

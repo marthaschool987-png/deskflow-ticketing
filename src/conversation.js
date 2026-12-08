@@ -1,3 +1,4 @@
+import { lockDialog } from './dialog-guard.js';
 export function attachConversation(dialog, ticketId, api, escape) {
   const section = document.createElement('section');
   section.className = 'conversation';
@@ -20,14 +21,15 @@ export function attachConversation(dialog, ticketId, api, escape) {
   section.querySelector('.retry-messages').onclick = load;
   section.querySelector('form').onsubmit = async event => {
     event.preventDefault();
+    if(dialog.dataset.busy)return;
     const form = event.target, button = form.querySelector('button'), input = form.elements.body;
     const body = input.value.trim();
     if (!body) { feedback.textContent = 'Enter a message before sending.'; input.focus(); return; }
-    button.disabled = true; input.disabled = true;
+    const unlock = lockDialog(dialog); input.disabled = true;
     feedback.textContent = 'Sending…'; feedback.className = 'reply-feedback';
     try { render(await api(`/tickets/${ticketId}/messages`, 'POST', { body })); input.value = ''; feedback.textContent = 'Reply sent.'; }
     catch(error) { feedback.textContent = error.message; feedback.className = 'reply-feedback notice error'; }
-    finally { button.disabled = false; input.disabled = false; input.focus(); }
+    finally { unlock(); input.disabled = false; input.focus(); }
   };
   load();
 }

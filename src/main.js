@@ -1,6 +1,7 @@
 import './style.css';
 import { attachConversation } from './conversation.js';
 import { queryTickets } from './ticket-query.js';
+import { guardDialog, lockDialog } from './dialog-guard.js';
 const root = document.querySelector('#app');
 const state = { user:null, tickets:[], status:'All', search:'', priority:'All', category:'All', sort:'updated', portal:'user', register:false };
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -61,17 +62,22 @@ function ticketDialog(ticket){
   dialog.innerHTML=`<form id="ticket-form"><div class="dialog-head"><div><p class="eyebrow">${ticket?`TKT-${String(ticket.id).padStart(4,'0')}`:'LET’S GET IT SORTED'}</p><h2>${ticket?'Ticket details':'New support ticket'}</h2></div><button type="button" id="close-dialog" class="close" aria-label="Close dialog">×</button></div>${ticket?`<p class="muted">Requested by ${escape(ticket.requester_name)} · ${date(ticket.created_at)}</p>`:'<p class="muted">Tell us what’s happening. A little detail goes a long way.</p>'}<label>Subject<input name="title" placeholder="A short summary of the issue" value="${escape(ticket?.title)}" required minlength="3" maxlength="120" ${editable?'':'disabled'}></label><div class="form-grid"><label>Category${select('category',['Hardware','Software','Network','Account','Other'],ticket?.category||'Hardware')}</label><label>Priority${select('priority',['Low','Medium','High'],ticket?.priority||'Medium')}</label></div><label>Description<textarea name="description" rows="4" placeholder="What happened, and what have you tried?" required minlength="10" maxlength="5000" ${editable?'':'disabled'}>${escape(ticket?.description)}</textarea></label>${ticket&&admin?`<div class="admin-section"><h3>Support workspace</h3><label>Status${select('status',['Open','In progress','Resolved'],ticket.status)}</label><label>Support / resolution notes<textarea name="resolution" rows="3" maxlength="5000" placeholder="Share an update with the requester">${escape(ticket.resolution)}</textarea></label><small>Notes are visible to the requester. A note is required to resolve a ticket.</small></div>`:ticket?`<div class="support-note"><strong>Support update · ${escape(ticket.status)}</strong><p>${escape(ticket.resolution||'Your request is in the queue. Support updates will appear here.')}</p></div>`:''}<div id="form-notice" role="status" aria-live="polite"></div><div class="dialog-actions">${ticket&&editable?'<button type="button" id="delete-ticket" class="danger">Delete ticket</button>':'<span></span>'}<div><button type="button" id="cancel-dialog" class="subtle">Close</button>${editable?`<button type="submit" class="primary">${ticket?'Save changes':'Submit ticket'}</button>`:''}</div></div></form>`;
   if (ticket) attachConversation(dialog, ticket.id, api, escape);
   dialog.showModal();
-  document.querySelector('#close-dialog').onclick=document.querySelector('#cancel-dialog').onclick=()=>dialog.close();
+  const guardedClose = guardDialog(dialog);
+  document.querySelector('#close-dialog').onclick=document.querySelector('#cancel-dialog').onclick=guardedClose;
   const feedback=(text,error=false)=>{const el=document.querySelector('#form-notice');el.textContent=text;el.className=error?'notice error':'notice';};
   document.querySelector('#ticket-form').onsubmit=async event=>{
-    event.preventDefault();const button=event.target.querySelector('[type=submit]');button.disabled=true;feedback('Saving your ticket…');
+    event.preventDefault();if(dialog.dataset.busy)return;
+    if(dialog.querySelector('.reply-form textarea')?.value.trim()){feedback('Send or clear your draft reply before saving ticket changes.',true);return;}
+    const unlock=lockDialog(dialog);feedback('Saving your ticket…');
     try{const body=Object.fromEntries(new FormData(event.target));if(ticket)body.version=ticket.version;await api(ticket?`/tickets/${ticket.id}`:'/tickets',ticket?'PUT':'POST',body);dialog.close();await dashboard();notice(ticket?'Ticket updated successfully.':'Your ticket has been submitted.');}
-    catch(error){feedback(error.message,true);button.disabled=false;}
+    catch(error){feedback(error.message,true);}
+    finally{unlock();}
   };
   document.querySelector('#delete-ticket')?.addEventListener('click',async event=>{
+    if(dialog.dataset.busy)return;
     if(!confirm('Permanently delete this ticket? This cannot be undone.'))return;
-    event.target.disabled=true;
-    try{await api(`/tickets/${ticket.id}`,'DELETE');dialog.close();await dashboard();notice('Ticket deleted.');}catch(error){feedback(error.message,true);event.target.disabled=false;}
+    const unlock=lockDialog(dialog);
+    try{await api(`/tickets/${ticket.id}`,'DELETE');dialog.close();await dashboard();notice('Ticket deleted.');}catch(error){feedback(error.message,true);}finally{unlock();}
   });
 }
 root.innerHTML='<p class="empty">Loading your workspace…</p>';
