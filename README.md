@@ -55,7 +55,7 @@ Sign-in and registration share a limit of 20 attempts per IP address per 15 minu
 6. Once fixed, choose **Resolved** and enter a resolution note. The server requires a note.
 7. Sign back in as the requester to see the resolution. Admins can edit, reopen, or delete any ticket.
 
-Use search, status tabs, and the priority filter to narrow the queue. Refresh fetches current data; there is no live push update.
+Use search, status tabs, category, and priority filters together to narrow the queue. Search accepts displayed IDs such as `TKT-0001` as well as ticket text. Sort by recent activity, highest priority, oldest, or newest; highest-priority ties put older requests first. **Clear filters** restores the full queue. Refresh fetches current data; there is no live push update.
 
 ### Ticket conversations
 

@@ -1,7 +1,8 @@
 import './style.css';
 import { attachConversation } from './conversation.js';
+import { queryTickets } from './ticket-query.js';
 const root = document.querySelector('#app');
-const state = { user:null, tickets:[], status:'All', search:'', priority:'All', portal:'user', register:false };
+const state = { user:null, tickets:[], status:'All', search:'', priority:'All', category:'All', sort:'updated', portal:'user', register:false };
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const badge = value => `<span class="badge ${value.toLowerCase().replaceAll(' ','-')}">${escape(value)}</span>`;
 const date = value => new Date(value).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
@@ -25,7 +26,7 @@ function authView() {
     try {
       const user = await api(state.register?'/register':'/login','POST',Object.fromEntries(new FormData(event.target)));
       if (user.role !== state.portal) { await api('/logout','POST'); throw new Error(`This account belongs to the ${user.role==='admin'?'admin':'user'} portal. Choose that portal above.`); }
-      state.user=user;state.status='All';state.search='';state.priority='All';await dashboard();
+      state.user=user;state.status='All';state.search='';state.priority='All';state.category='All';state.sort='updated';await dashboard();
     } catch(error) {notice(error.message,true);button.disabled=false;}
   };
 }
@@ -43,10 +44,14 @@ function shell() {
   document.querySelectorAll('[data-status]').forEach(button=>button.onclick=()=>{state.status=button.dataset.status;document.querySelectorAll('[data-status]').forEach(b=>b.classList.toggle('selected',b===button));renderRows();});
   document.querySelector('#search').oninput=event=>{state.search=event.target.value;renderRows();};
   document.querySelector('#priority-filter').onchange=event=>{state.priority=event.target.value;renderRows();};
+  document.querySelector('.filters').insertAdjacentHTML('beforeend', `<div class="queue-controls"><label>Category<select id="category-filter">${['All','Hardware','Software','Network','Account','Other'].map(value=>`<option ${value===state.category?'selected':''}>${value}</option>`).join('')}</select></label><label>Sort tickets<select id="sort-tickets">${[['updated','Recently updated'],['priority','Highest priority'],['oldest','Oldest first'],['newest','Newest first']].map(([value,label])=>`<option value="${value}" ${value===state.sort?'selected':''}>${label}</option>`).join('')}</select></label><button id="clear-filters" class="subtle">Clear filters</button></div>`);
+  document.querySelector('#category-filter').onchange=event=>{state.category=event.target.value;renderRows();};
+  document.querySelector('#sort-tickets').onchange=event=>{state.sort=event.target.value;renderRows();};
+  document.querySelector('#clear-filters').onclick=()=>{state.status='All';state.search='';state.priority='All';state.category='All';state.sort='updated';shell();renderStats();renderRows();document.querySelector('#search').focus();};
 }
 function renderStats(){document.querySelector('#stats').innerHTML=['All','Open','In progress','Resolved'].map((s,i)=>`<div class="stat"><span>${['Total tickets','Awaiting support','In progress','Resolved'][i]}</span><div><strong>${state.tickets.filter(t=>s==='All'||t.status===s).length}</strong><span class="stat-icon">${['▤','◷','◈','✓'][i]}</span></div></div>`).join('');}
 function renderRows(){
-  const tickets=state.tickets.filter(t=>(state.status==='All'||t.status===state.status)&&(state.priority==='All'||t.priority===state.priority)&&`${t.id} ${t.title} ${t.description} ${t.requester_name}`.toLowerCase().includes(state.search.toLowerCase()));
+  const tickets=queryTickets(state.tickets,state);
   document.querySelector('#rows').innerHTML=tickets.length?`<div class="table-scroll"><table><thead><tr><th>Ticket / subject</th>${state.user.role==='admin'?'<th>Requester</th>':''}<th>Status</th><th>Priority</th><th>Updated</th><th><span class="sr-only">Action</span></th></tr></thead><tbody>${tickets.map(t=>`<tr><td><span class="ticket-id">TKT-${String(t.id).padStart(4,'0')} · ${escape(t.category)}</span><strong class="ticket-title">${escape(t.title)}</strong></td>${state.user.role==='admin'?`<td>${escape(t.requester_name)}</td>`:''}<td>${badge(t.status)}</td><td>${badge(t.priority)}</td><td class="date">${date(t.updated_at)}</td><td><button class="open-ticket" data-id="${t.id}" aria-label="View ticket ${t.id}">View</button></td></tr>`).join('')}</tbody></table></div><div class="table-footer">${tickets.length} ${tickets.length===1?'ticket':'tickets'} shown</div>`:'<div class="empty"><span class="empty-icon">▤</span><h3>No tickets here yet</h3><p>Try a different filter or create a new request.</p></div>';
   document.querySelectorAll('[data-id]').forEach(button=>button.onclick=()=>ticketDialog(state.tickets.find(t=>t.id===Number(button.dataset.id))));
 }
