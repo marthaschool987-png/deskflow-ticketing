@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS users (
 );
 CREATE TABLE IF NOT EXISTS tickets (
  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
+ version INTEGER NOT NULL DEFAULT 1,
  title TEXT NOT NULL CHECK(length(title) BETWEEN 3 AND 120),
  description TEXT NOT NULL CHECK(length(description) BETWEEN 10 AND 5000),
  category TEXT NOT NULL CHECK(category IN ('Hardware','Software','Network','Account','Other')),

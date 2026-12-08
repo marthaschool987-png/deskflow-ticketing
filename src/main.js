@@ -60,7 +60,7 @@ function ticketDialog(ticket){
   const feedback=(text,error=false)=>{const el=document.querySelector('#form-notice');el.textContent=text;el.className=error?'notice error':'notice';};
   document.querySelector('#ticket-form').onsubmit=async event=>{
     event.preventDefault();const button=event.target.querySelector('[type=submit]');button.disabled=true;feedback('Saving your ticket…');
-    try{await api(ticket?`/tickets/${ticket.id}`:'/tickets',ticket?'PUT':'POST',Object.fromEntries(new FormData(event.target)));dialog.close();await dashboard();notice(ticket?'Ticket updated successfully.':'Your ticket has been submitted.');}
+    try{const body=Object.fromEntries(new FormData(event.target));if(ticket)body.version=ticket.version;await api(ticket?`/tickets/${ticket.id}`:'/tickets',ticket?'PUT':'POST',body);dialog.close();await dashboard();notice(ticket?'Ticket updated successfully.':'Your ticket has been submitted.');}
     catch(error){feedback(error.message,true);button.disabled=false;}
   };
   document.querySelector('#delete-ticket')?.addEventListener('click',async event=>{

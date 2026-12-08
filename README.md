@@ -63,6 +63,8 @@ Open an existing ticket to read its conversation and send a reply. Both the requ
 
 The `ticket_messages` table links to both `tickets` and `users`. `GET` and `POST /api/tickets/:id/messages` share the same ownership checks as ticket details. Existing databases get the new table automatically at server startup.
 
+Ticket edits include a `version` number. If another user or admin has edited the ticket since you opened it, the server returns HTTP 409 instead of overwriting their work. Your form stays open so you can copy your edits before closing it and refreshing the queue. Existing databases receive the version column automatically. Sending a conversation reply does not invalidate an open ticket edit.
+
 ## Architecture and database
 
 - `src/main.js`: plain JavaScript UI, forms, and `fetch` calls; built by Vite.

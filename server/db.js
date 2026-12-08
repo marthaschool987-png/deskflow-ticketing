@@ -6,6 +6,10 @@ export function openDatabase(filename = process.env.DB_PATH || resolve('data/hel
   if (filename !== ':memory:') mkdirSync(dirname(filename), { recursive: true });
   const db = new DatabaseSync(filename);
   db.exec(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
+  // Add the revision column to existing installations without losing ticket data.
+  if (!db.prepare('PRAGMA table_info(tickets)').all().some(column => column.name === 'version')) {
+    db.exec('ALTER TABLE tickets ADD COLUMN version INTEGER NOT NULL DEFAULT 1');
+  }
   return db;
 }
 export function hashPassword(password) {

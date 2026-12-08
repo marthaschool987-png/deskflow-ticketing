@@ -29,8 +29,13 @@ test('complete user/admin workflow, authorization, validation, and persistence',
     assert.equal((await user('/tickets','POST',{...payload,title:' '})).status,400);
     const created=await user('/tickets','POST',payload);assert.equal(created.status,201);
     const id=created.body.id;
+    payload.version=created.body.version;
     assert.equal((await user('/tickets')).body[0].requester_name,'Student');
     assert.equal((await user(`/tickets/${id}`,'PUT',{...payload,title:'Updated printer issue'})).status,200);
+    assert.equal((await user(`/tickets/${id}`,'PUT',payload)).status,409);
+    assert.equal((await user(`/tickets/${id}`)).body.title,'Updated printer issue');
+    payload.version++;
+    assert.equal((await user(`/tickets/${id}`,'PUT',{...payload,version:undefined})).status,400);
     await other('/register','POST',{name:'Other',email:'other@test.local',password:'UserPass123!'});
     assert.equal((await other('/tickets')).body.length,0);
     for(const method of ['GET','PUT','DELETE'])assert.equal((await other(`/tickets/${id}`,method,method==='PUT'?payload:undefined)).status,404);
@@ -51,6 +56,7 @@ test('complete user/admin workflow, authorization, validation, and persistence',
     assert.equal((await user(`/tickets/${id}/messages`)).body[1].body,'Thanks. I will check the paper tray.');
     assert.equal((await admin(`/tickets/${id}`,'PUT',{...payload,status:'Resolved',resolution:''})).status,400);
     assert.equal((await admin(`/tickets/${id}`,'PUT',{...payload,status:'In progress',resolution:'Checking the printer.'})).status,200);
+    payload.version++;
     assert.equal((await user(`/tickets/${id}`,'DELETE')).status,403);
     assert.equal((await user(`/tickets/${id}`,'PUT',payload)).status,403);
     assert.equal((await admin(`/tickets/${id}`,'PUT',{...payload,status:'Resolved',resolution:'Reconnected the printer.'})).status,200);

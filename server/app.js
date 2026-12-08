@@ -87,12 +87,15 @@ export function createApp(db, options = {}) {
     const admin = req.user.role === 'admin';
     if (!admin && req.ticket.status !== 'Open') return res.status(403).json({ error:'Only open tickets can be edited by their requester.' });
     if (!admin && ('status' in req.body || 'resolution' in req.body)) return res.status(403).json({ error:'Only admins can change status or support notes.' });
+    if (!Number.isSafeInteger(req.body.version) || req.body.version < 1) return res.status(400).json({ error:'A valid ticket version is required. Refresh your ticket before editing.' });
+    if (req.body.version !== req.ticket.version) return res.status(409).json({ error:'This ticket has changed since you opened it. Copy your edits, then close and refresh the queue before trying again.' });
     const status = admin ? req.body.status : req.ticket.status;
     const resolution = admin ? clean(req.body.resolution) : req.ticket.resolution;
     if (!['Open','In progress','Resolved'].includes(status)) return res.status(400).json({ error:'Choose a valid status.' });
     if (resolution.length > 5000) return res.status(400).json({ error:'Support notes must be at most 5000 characters.' });
     if (status === 'Resolved' && !resolution) return res.status(400).json({ error:'Add a resolution note before resolving this ticket.' });
-    db.prepare("UPDATE tickets SET title=?,description=?,category=?,priority=?,status=?,resolution=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").run(clean(req.body.title),clean(req.body.description),req.body.category,req.body.priority,status,resolution,req.ticket.id);
+    const result = db.prepare("UPDATE tickets SET title=?,description=?,category=?,priority=?,status=?,resolution=?,version=version+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND version=?").run(clean(req.body.title),clean(req.body.description),req.body.category,req.body.priority,status,resolution,req.ticket.id,req.body.version);
+    if (!result.changes) return res.status(409).json({ error:'This ticket changed while saving. Refresh the queue and try again.' });
     res.json(db.prepare(`${joined} WHERE tickets.id=?`).get(req.ticket.id));
   });
   app.delete('/api/tickets/:id',auth,find,(req,res) => {
