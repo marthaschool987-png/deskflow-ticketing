@@ -86,3 +86,7 @@ GitHub Actions runs seeding, tests, and the build on Linux and Windows for every
 - Submit the repository and video links.
 
 The users table and registration/login address two optional extra-credit features. No third-party public API feature is claimed.
+
+##Video
+
+https://canva.link/n1wgoj03ewrtl6j
