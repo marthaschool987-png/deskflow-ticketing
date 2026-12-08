@@ -87,9 +87,7 @@ The New ticket form's `onsubmit` handler in `ticketDialog()` gathers `FormData` 
 
 ## AI Disclosure Statement
 
-**Tool used:** OpenAI Codex / ChatGPT.
-
-**What AI did:** Generated the initial Vite frontend, Express routes, SQLite schema and seed script, password/session handling, styling, API integration test, README, and video outline. This was substantial implementation assistance, not just autocomplete.
+I used OpenAI Codex for project ideas, boilerplate, application code, styling, documentation, and automated tests.
 
 **Changes prompted by the student:** The student clarified that the assignment should be a ticketing system, then specified a user end for submitting tickets and an admin end for handling them. That clarification shaped separate portal interfaces and server-enforced permissions rather than a single shared ticket list.
 
