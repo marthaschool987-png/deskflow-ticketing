@@ -34,10 +34,21 @@ test('complete user/admin workflow, authorization, validation, and persistence',
     await other('/register','POST',{name:'Other',email:'other@test.local',password:'UserPass123!'});
     assert.equal((await other('/tickets')).body.length,0);
     for(const method of ['GET','PUT','DELETE'])assert.equal((await other(`/tickets/${id}`,method,method==='PUT'?payload:undefined)).status,404);
+    assert.equal((await other(`/tickets/${id}/messages`)).status,404);
+    assert.equal((await other(`/tickets/${id}/messages`,'POST',{body:'Unauthorized reply'})).status,404);
+    assert.equal((await user(`/tickets/${id}/messages`,'POST',{body:'   '})).status,400);
+    assert.equal((await user(`/tickets/${id}/messages`,'POST',{body:'x'.repeat(3001)})).status,400);
+    const reply = await user(`/tickets/${id}/messages`,'POST',{body:'The printer now shows a red light.'});
+    assert.equal(reply.status,201);
+    assert.equal(reply.body[0].author_name,'Student');
     assert.equal((await user(`/tickets/${id}`,'PUT',{...payload,status:'Resolved',resolution:'Fake admin'})).status,403);
     assert.equal((await admin('/login','POST',{email:'admin@test.local',password:'wrong'})).status,401);
     assert.equal((await admin('/login','POST',{email:'admin@test.local',password:'AdminPass123!'})).status,200);
     assert.equal((await admin('/tickets')).body.length,1);
+    const thread = await admin(`/tickets/${id}/messages`,'POST',{body:'Thanks. I will check the paper tray.'});
+    assert.equal(thread.body.length,2);
+    assert.equal(thread.body[1].author_role,'admin');
+    assert.equal((await user(`/tickets/${id}/messages`)).body[1].body,'Thanks. I will check the paper tray.');
     assert.equal((await admin(`/tickets/${id}`,'PUT',{...payload,status:'Resolved',resolution:''})).status,400);
     assert.equal((await admin(`/tickets/${id}`,'PUT',{...payload,status:'In progress',resolution:'Checking the printer.'})).status,200);
     assert.equal((await user(`/tickets/${id}`,'DELETE')).status,403);
@@ -50,9 +61,11 @@ test('complete user/admin workflow, authorization, validation, and persistence',
     await new Promise(resolve=>server.once('listening',resolve)); base=`http://127.0.0.1:${server.address().port}`;
     await user('/login','POST',{email:'student@test.local',password:'UserPass123!'});
     assert.equal((await user(`/tickets/${id}`)).body.status,'Resolved');
+    assert.equal((await user(`/tickets/${id}/messages`)).body.length,2);
     await admin('/login','POST',{email:'admin@test.local',password:'AdminPass123!'});
     assert.equal((await admin(`/tickets/${id}`,'DELETE')).status,200);
     assert.equal((await admin('/tickets')).body.length,0);
+    assert.equal(db.prepare('SELECT count(*) AS n FROM ticket_messages').get().n,0);
     await user('/logout','POST');assert.equal((await user('/tickets')).status,401);
   } finally { await new Promise(resolve=>server.close(resolve));db.close();rmSync(folder,{recursive:true,force:true}); }
 });

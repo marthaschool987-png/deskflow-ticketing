@@ -57,6 +57,12 @@ Sign-in and registration share a limit of 20 attempts per IP address per 15 minu
 
 Use search, status tabs, and the priority filter to narrow the queue. Refresh fetches current data; there is no live push update.
 
+### Ticket conversations
+
+Open an existing ticket to read its conversation and send a reply. Both the requester and support administrators can exchange messages, including after resolution. Each message retains its author and timestamp instead of replacing the previous update. Use **Refresh conversation** to fetch new replies. Messages persist across restarts, are restricted to the ticket's requester and admins, and are removed when their ticket is deleted. Support / resolution notes remain a separate summary of the current outcome.
+
+The `ticket_messages` table links to both `tickets` and `users`. `GET` and `POST /api/tickets/:id/messages` share the same ownership checks as ticket details. Existing databases get the new table automatically at server startup.
+
 ## Architecture and database
 
 - `src/main.js`: plain JavaScript UI, forms, and `fetch` calls; built by Vite.

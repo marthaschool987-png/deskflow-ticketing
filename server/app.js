@@ -69,6 +69,19 @@ export function createApp(db, options = {}) {
     res.status(201).json(db.prepare(`${joined} WHERE tickets.id=?`).get(result.lastInsertRowid));
   });
   app.get('/api/tickets/:id',auth,find,(req,res) => res.json(db.prepare(`${joined} WHERE tickets.id=?`).get(req.ticket.id)));
+  const messages = db.prepare('SELECT ticket_messages.id, ticket_messages.body, ticket_messages.created_at, users.name AS author_name, users.role AS author_role FROM ticket_messages JOIN users ON users.id=ticket_messages.user_id WHERE ticket_id=? ORDER BY ticket_messages.id');
+  app.get('/api/tickets/:id/messages',auth,find,(req,res) => res.json(messages.all(req.ticket.id)));
+  app.post('/api/tickets/:id/messages',auth,find,(req,res) => {
+    const body = clean(req.body.body);
+    if (!body || body.length > 3000) return res.status(400).json({ error:'Message must be 1–3000 characters.' });
+    db.exec('BEGIN');
+    try {
+      db.prepare('INSERT INTO ticket_messages (ticket_id,user_id,body) VALUES (?,?,?)').run(req.ticket.id,req.user.id,body);
+      db.prepare("UPDATE tickets SET updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").run(req.ticket.id);
+      db.exec('COMMIT');
+    } catch(error) { db.exec('ROLLBACK'); throw error; }
+    res.status(201).json(messages.all(req.ticket.id));
+  });
   app.put('/api/tickets/:id',auth,find,(req,res) => {
     const error = validate(req.body); if (error) return res.status(400).json({ error });
     const admin = req.user.role === 'admin';

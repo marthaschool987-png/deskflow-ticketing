@@ -15,3 +15,11 @@ CREATE TABLE IF NOT EXISTS tickets (
  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS tickets_user_id ON tickets(user_id);
+CREATE TABLE IF NOT EXISTS ticket_messages (
+ id INTEGER PRIMARY KEY,
+ ticket_id INTEGER NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+ user_id INTEGER NOT NULL REFERENCES users(id),
+ body TEXT NOT NULL CHECK(length(body) BETWEEN 1 AND 3000),
+ created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS messages_ticket_id ON ticket_messages(ticket_id);
