@@ -111,6 +111,14 @@ During automated verification, the API integration test passed. The first build 
 
 ## Submission checklist
 
+### Automated checks
+
+GitHub Actions runs database setup, the regression test suite, and the Vite build on Linux and Windows for every push to `main` and every pull request. Check the repository's **Actions** tab for the latest result. Locally, run `npm test` and `npm run build` before committing changes.
+
+The tests cover ticket CRUD, role and ownership rules, persistent conversations, revision conflicts, legacy database migration, repeatable seeding, authentication throttling, queue filtering/sorting, and connection failures. Browser checks complement these tests: verify login in each portal, sending and refreshing a reply, sorting/filtering, and canceling an unsaved-draft warning.
+
+### Remaining submission steps
+
 - Confirm instructor approval of the proposal.
 - Review the code and run both portals yourself.
 - Publish to your public GitHub repository and check its link while signed out.
