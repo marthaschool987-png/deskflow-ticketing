@@ -2,6 +2,7 @@ import express from 'express';
 import session from 'express-session';
 import { checkPassword, hashPassword } from './db.js';
 import { resolve } from 'node:path';
+import { authLimit } from './auth-limit.js';
 const clean = value => typeof value === 'string' ? value.trim() : '';
 const joined = 'SELECT tickets.*, users.name AS requester_name, users.email AS requester_email FROM tickets JOIN users ON users.id = tickets.user_id';
 export function createApp(db, options = {}) {
@@ -28,7 +29,8 @@ export function createApp(db, options = {}) {
       req.session.save(err => err ? res.status(500).json({ error: 'Unable to save session.' }) : res.status(status).json(user));
     });
   }
-  app.post('/api/register', (req, res) => {
+  const limitAuth = authLimit(options.authLimit);
+  app.post('/api/register', limitAuth, (req, res) => {
     const name = clean(req.body.name), email = clean(req.body.email).toLowerCase(), password = req.body.password;
     if (name.length < 2 || name.length > 80) return res.status(400).json({ error: 'Name must be 2–80 characters.' });
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return res.status(400).json({ error: 'Enter a valid email address.' });
@@ -37,7 +39,7 @@ export function createApp(db, options = {}) {
     const result = db.prepare('INSERT INTO users (name,email,password_hash,role) VALUES (?,?,?,?)').run(name,email,hashPassword(password),'user');
     login(req,res,{ id: Number(result.lastInsertRowid), name,email,role:'user' },201);
   });
-  app.post('/api/login', (req,res) => {
+  app.post('/api/login', limitAuth, (req,res) => {
     const user = db.prepare('SELECT * FROM users WHERE email=?').get(clean(req.body.email));
     if (!user || typeof req.body.password !== 'string' || req.body.password.length > 128 || !checkPassword(req.body.password,user.password_hash)) return res.status(401).json({ error:'Incorrect email or password.' });
     const { password_hash, ...safe } = user;

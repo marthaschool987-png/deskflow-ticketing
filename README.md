@@ -41,7 +41,9 @@ npm start
 
 After building, Express serves the compiled frontend at **http://127.0.0.1:3001**. The database is the same one used in development. To verify persistence, create a ticket, stop the server, restart it, sign in again, and check the ticket.
 
-This is a local coursework application. Sessions are held in Express's memory store, so a server restart signs everyone out but preserves accounts and tickets. A public production deployment needs HTTPS, a persistent session store, login rate limiting, removal of demo accounts, and a strong `SESSION_SECRET`. Production mode requires a secret and secure cookies. The server binds to loopback by default. No hosted deployment is included: static hosting alone cannot run this Express/SQLite server.
+This is a local coursework application. Sessions are held in Express's memory store, so a server restart signs everyone out but preserves accounts and tickets. A public production deployment needs HTTPS, a persistent session store, deployment-level abuse protection, removal of demo accounts, and a strong `SESSION_SECRET`. Production mode requires a secret and secure cookies. The server binds to loopback by default. No hosted deployment is included: static hosting alone cannot run this Express/SQLite server.
+
+Sign-in and registration share a limit of 20 attempts per IP address per 15 minutes. A blocked request returns HTTP 429 with a retry time. This limit is in memory and resets when the server restarts; use a shared rate-limit store before a multi-server deployment.
 
 ## Main workflow
 
